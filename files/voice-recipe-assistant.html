@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Voice Recipe Assistant</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: #0a0a0f;
+    color: #f0ede8;
+    font-family: 'Georgia', 'Times New Roman', serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: #0a0a0f; }
+  ::-webkit-scrollbar-thumb { background: #2a2a38; border-radius: 3px; }
+  ::selection { background: rgba(232,200,122,0.2); color: #f0ede8; }
+
+  /* Global animations */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-12px); }
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(220,60,60,0.5); }
+    50% { box-shadow: 0 0 0 16px rgba(220,60,60,0); }
+  }
+  @keyframes ripple {
+    0% { transform: scale(1); opacity: 0.5; }
+    100% { transform: scale(2.4); opacity: 0; }
+  }
+  @keyframes shimmer {
+    0% { background-position: -200% center; }
+    100% { background-position: 200% center; }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  /* Navbar */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    background: rgba(10,10,15,0.94);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid #1e1e2a;
+    height: 72px;
+  }
+  .nav-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 32px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .logo-btn {
+    display: flex; align-items: center; gap: 10px;
+    background: none; border: none; cursor: pointer; padding: 0;
+  }
+  .logo-text { font-size: 16px; font-weight: 600; color: #f0ede8; letter-spacing: 0.02em; }
+  .logo-badge {
+    font-size: 11px; color: #e8c87a; letter-spacing: 0.12em;
+    text-transform: uppercase; border-left: 1px solid #3a3a4a;
+    padding-left: 10px; margin-left: 2px;
+  }
+  .nav-links { display: flex; gap: 36px; align-items: center; }
+  .nav-link {
+    position: relative; padding: 6px 0;
+    font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase;
+    color: #7a7a8a; background: none; border: none; cursor: pointer;
+    font-family: inherit; transition: color 0.2s;
+  }
+  .nav-link::after {
+    content: ''; position: absolute; bottom: 0; left: 0;
+    width: 0; height: 1px; background: #e8c87a; transition: width 0.25s ease;
+  }
+  .nav-link:hover, .nav-link.active { color: #f0ede8; }
+  .nav-link:hover::after, .nav-link.active::after { width: 100%; }
+  .sign-in-btn {
+    padding: 8px 20px; border-radius: 2px; font-family: inherit;
+    font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase;
+    cursor: pointer; transition: all 0.2s;
+    background: transparent; border: 1px solid #e8c87a; color: #e8c87a;
+  }
+  .sign-in-btn:hover { background: #e8c87a; color: #0a0a0f; }
+  .logout-btn {
+    padding: 8px 20px; border-radius: 2px; font-family: inherit;
+    font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase;
+    cursor: pointer; transition: all 0.2s;
+    background: #1a1a22; border: 1px solid #3a3a4a; color: #a09990;
+  }
+  .logout-btn:hover { border-color: #e8c87a; color: #e8c87a; }
+  .signed-label { font-size: 12px; color: #5a5a6a; letter-spacing: 0.05em; }
+  .auth-row { display: flex; align-items: center; gap: 12px; }
+
+  /* Overlay / Modal */
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.88); backdrop-filter: blur(8px);
+    z-index: 200; display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal {
+    background: #0f0f18; border: 1px solid #1e1e2a; border-radius: 8px;
+    padding: 40px; width: 100%; max-width: 420px; position: relative;
+    animation: fadeIn 0.25s ease;
+  }
+  .modal-close {
+    position: absolute; top: 16px; right: 16px;
+    background: none; border: none; color: #4a4a5a;
+    cursor: pointer; font-size: 16px; padding: 4px 8px; transition: color 0.2s;
+  }
+  .modal-close:hover { color: #f0ede8; }
+  .tabs { display: flex; border-bottom: 1px solid #1e1e2a; }
+  .tab-btn {
+    flex: 1; padding: 10px; background: none; border: none;
+    font-family: inherit; font-size: 13px; letter-spacing: 0.08em;
+    text-transform: uppercase; cursor: pointer; transition: color 0.2s;
+    border-bottom: 2px solid transparent;
+  }
+  .tab-btn.active { color: #e8c87a; border-bottom-color: #e8c87a; }
+  .tab-btn:not(.active) { color: #4a4a5a; }
+  .tab-btn:not(.active):hover { color: #8a8a9a; }
+  .form-group { display: flex; flex-direction: column; gap: 16px; margin-top: 24px; }
+  .form-input {
+    width: 100%; padding: 14px 16px;
+    background: #111118; border: 1px solid #2a2a38; border-radius: 4px;
+    color: #f0ede8; font-size: 15px; font-family: inherit;
+    transition: border-color 0.2s, box-shadow 0.2s; outline: none;
+  }
+  .form-input:focus { border-color: #e8c87a; box-shadow: 0 0 0 3px rgba(232,200,122,0.08); }
+  .form-input::placeholder { color: #4a4a5a; }
+  .field-error { font-size: 12px; color: #e07a7a; margin: 6px 0 0; }
+  .submit-btn {
+    width: 100%; padding: 14px; border: none; border-radius: 4px;
+    font-family: inherit; font-size: 13px; letter-spacing: 0.1em;
+    text-transform: uppercase; cursor: pointer; font-weight: 700;
+    background: linear-gradient(135deg, #e8c87a, #d4a855, #e8c87a);
+    background-size: 200% auto; color: #0a0a0f;
+    transition: background-position 0.3s, transform 0.1s;
+  }
+  .submit-btn:hover { background-position: right center; }
+  .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  .modal-footer { text-align: center; font-size: 12px; color: #3a3a4a; margin-top: 24px; }
+
+  /* Page wrapper */
+  .page-wrap { padding-top: 72px; min-height: 100vh; }
+
+  /* Hero */
+  .hero {
+    position: relative; min-height: 90vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 80px 32px; overflow: hidden;
+  }
+  .orb {
+    position: absolute; border-radius: 50%; pointer-events: none;
+  }
+  .hero-content { text-align: center; max-width: 700px; position: relative; z-index: 1; }
+  .hero-float { animation: float 4s ease-in-out infinite; display: inline-block; font-size: 72px; margin-bottom: 24px; }
+  .eyebrow { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: #e8c87a; margin: 0 0 16px; }
+  .hero-title {
+    font-size: clamp(36px, 6vw, 60px); font-weight: 700; line-height: 1.15;
+    color: #f0ede8; margin: 0 0 24px; font-family: 'Georgia', serif;
+    animation: fadeUp 0.7s ease both;
+  }
+  .hero-sub {
+    font-size: 17px; color: #6a6a7a; line-height: 1.75;
+    max-width: 520px; margin: 0 auto 40px;
+    animation: fadeUp 0.7s 0.15s ease both;
+  }
+  .hero-btns { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; animation: fadeUp 0.7s 0.3s ease both; }
+  .voice-hint {
+    display: inline-flex; align-items: center; gap: 10px;
+    margin-top: 48px; padding: 12px 24px;
+    background: #0f0f18; border: 1px solid #1e1e2a; border-radius: 100px;
+    font-size: 13px; color: #5a5a6a;
+  }
+  .cmd-highlight { color: #e8c87a; }
+
+  /* Buttons */
+  .btn-primary {
+    padding: 14px 36px; background: #e8c87a; color: #0a0a0f;
+    border: none; border-radius: 3px; font-family: inherit;
+    font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700;
+    cursor: pointer; transition: background 0.2s, transform 0.1s;
+  }
+  .btn-primary:hover { background: #f0d485; transform: translateY(-1px); }
+  .btn-secondary {
+    padding: 14px 36px; background: transparent; color: #a09990;
+    border: 1px solid #2a2a38; border-radius: 3px; font-family: inherit;
+    font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase;
+    cursor: pointer; transition: border-color 0.2s, color 0.2s;
+  }
+  .btn-secondary:hover { border-color: #e8c87a; color: #e8c87a; }
+
+  /* Section */
+  .section { padding: 80px 32px; }
+  .section-dark { background: #0d0d15; }
+  .section-inner { max-width: 1100px; margin: 0 auto; }
+  .section-title { font-size: 32px; font-weight: 600; color: #f0ede8; margin: 8px 0 0; font-family: 'Georgia', serif; }
+
+  /* Feature cards */
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+  .feature-card {
+    background: #0f0f18; border: 1px solid #1e1e2a; border-radius: 6px;
+    padding: 28px 24px; transition: border-color 0.25s, transform 0.25s;
+  }
+  .feature-card:hover { border-color: #e8c87a44; transform: translateY(-4px); }
+  .feature-title { font-size: 16px; font-weight: 600; color: #f0ede8; margin: 0 0 10px; }
+  .feature-desc { font-size: 14px; color: #5a5a6a; line-height: 1.65; margin: 0; }
+  .recipe-thumb {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 18px; background: #0f0f18; border: 1px solid #1e1e2a;
+    border-radius: 4px; transition: border-color 0.2s, transform 0.2s; cursor: pointer;
+  }
+  .recipe-thumb:hover { border-color: #e8c87a44; transform: translateX(4px); }
+  .thumb-name { font-weight: 600; color: #f0ede8; font-size: 15px; margin: 0; }
+  .thumb-meta { font-size: 12px; color: #5a5a6a; margin: 3px 0 0; }
+  .thumb-arrow { margin-left: auto; color: #3a3a4a; font-size: 18px; }
+
+  /* CTA */
+  .cta-section { padding: 80px 32px; border-top: 1px solid #1e1e2a; text-align: center; }
+
+  /* Recipes page */
+  .recipes-page { padding: 60px 32px 80px; background: #0a0a0f; }
+  .page-header { margin-bottom: 40px; }
+  .page-title { font-size: 40px; font-weight: 700; color: #f0ede8; margin: 0 0 12px; font-family: 'Georgia', serif; }
+  .page-subtitle { font-size: 15px; color: #5a5a6a; line-height: 1.65; }
+  .search-input {
+    width: 100%; max-width: 420px; padding: 12px 18px;
+    background: #0f0f18; border: 1px solid #2a2a38; border-radius: 4px;
+    color: #f0ede8; font-size: 15px; font-family: inherit; outline: none;
+    transition: border-color 0.2s;
+  }
+  .search-input:focus { border-color: #e8c87a; }
+  .search-input::placeholder { color: #3a3a4a; }
+  .voice-banner {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 20px; background: #0f0f18; border: 1px solid #1e1e2a;
+    border-radius: 6px; margin-bottom: 40px; flex-wrap: wrap;
+    font-size: 13px; color: #6a6a7a;
+  }
+  .recipes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+  .recipe-card {
+    background: #0f0f18; border: 1px solid #1e1e2a; border-radius: 8px;
+    padding: 28px; cursor: pointer; display: flex; flex-direction: column; gap: 12px;
+    transition: border-color 0.25s, transform 0.25s, box-shadow 0.25s;
+    animation: fadeUp 0.5s ease both;
+  }
+  .recipe-card:hover { border-color: #e8c87a55; transform: translateY(-6px); box-shadow: 0 20px 40px rgba(0,0,0,0.4); }
+  .card-emoji { font-size: 40px; line-height: 1; }
+  .card-meta { display: flex; gap: 8px; flex-wrap: wrap; }
+  .meta-badge {
+    padding: 3px 10px; background: #1a1a22; border: 1px solid #2a2a38;
+    border-radius: 100px; font-size: 11px; color: #6a6a7a; letter-spacing: 0.05em;
+  }
+  .card-name { font-size: 20px; font-weight: 600; color: #f0ede8; margin: 0; font-family: 'Georgia', serif; }
+  .card-desc { font-size: 14px; color: #5a5a6a; margin: 0; line-height: 1.6; }
+  .step-preview { background: #0a0a12; border: 1px solid #1e1e2a; border-radius: 4px; padding: 12px 14px; }
+  .preview-label { font-size: 10px; color: #3a3a4a; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 6px; display: block; }
+  .preview-text { font-size: 13px; color: #5a5a6a; }
+  .cook-btn {
+    margin-top: auto; padding: 10px 18px; background: transparent;
+    border: 1px solid #2a2a38; border-radius: 3px; color: #a09990;
+    font-family: inherit; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase;
+    cursor: pointer; transition: all 0.2s; align-self: flex-start;
+  }
+  .cook-btn:hover { background: #e8c87a; border-color: #e8c87a; color: #0a0a0f; }
+
+  /* Recipe detail */
+  .detail-page { padding: 60px 32px 80px; background: #0a0a0f; }
+  .back-btn {
+    background: none; border: none; color: #5a5a6a; font-family: inherit;
+    font-size: 13px; cursor: pointer; padding: 0; letter-spacing: 0.05em;
+    transition: color 0.2s; margin-bottom: 32px; display: block;
+  }
+  .back-btn:hover { color: #e8c87a; }
+  .detail-layout { display: grid; grid-template-columns: 360px 1fr; gap: 32px; align-items: start; }
+  .sidebar {
+    background: #0f0f18; border: 1px solid #1e1e2a; border-radius: 8px;
+    padding: 28px; position: sticky; top: 90px;
+  }
+  .sidebar-header { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 20px; }
+  .recipe-title-big { font-size: 22px; font-weight: 600; color: #f0ede8; margin: 0; font-family: 'Georgia', serif; }
+  .recipe-meta-small { margin: 4px 0 0; font-size: 13px; color: #5a5a6a; }
+  .progress-bar { height: 3px; background: #1a1a22; border-radius: 100px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, #e8c87a, #f0d485); border-radius: 100px; transition: width 0.4s ease; }
+  .progress-label { font-size: 12px; color: #5a5a6a; margin: 8px 0 24px; letter-spacing: 0.04em; }
+  .steps-list { display: flex; flex-direction: column; gap: 2px; max-height: 420px; overflow-y: auto; }
+  .step-item {
+    display: flex; gap: 16px; align-items: flex-start;
+    padding: 12px 14px; border-radius: 6px; transition: background 0.2s;
+    cursor: pointer; border-left: 2px solid transparent;
+  }
+  .step-item.active { background: rgba(232,200,122,0.08); border-left-color: #e8c87a; }
+  .step-item.done { opacity: 0.45; }
+  .step-item.upcoming { opacity: 0.45; }
+  .step-item:hover { background: rgba(255,255,255,0.03); }
+  .step-num {
+    width: 26px; height: 26px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 600; flex-shrink: 0; transition: all 0.2s;
+  }
+  .step-text-small { margin: 0; font-size: 13px; line-height: 1.6; }
+  .main-panel { display: flex; flex-direction: column; gap: 20px; }
+  .step-card {
+    background: #0f0f18; border: 1px solid #e8c87a22;
+    border-radius: 8px; padding: 40px;
+  }
+  .step-label-tag { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: #e8c87a; margin: 0 0 16px; }
+  .step-number-big { font-size: 64px; font-weight: 700; color: #f0ede8; line-height: 1; font-family: 'Georgia', serif; margin: 0 0 20px; }
+  .step-num-total { font-size: 18px; color: #3a3a4a; }
+  .step-text-big { font-size: 22px; color: #e0ddd8; line-height: 1.7; margin: 0; font-family: 'Georgia', serif; }
+  .nav-row { display: flex; gap: 12px; }
+  .nav-btn {
+    padding: 12px 28px; border-radius: 4px; font-family: inherit;
+    font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; transition: all 0.2s;
+  }
+  .nav-btn.primary { background: #e8c87a; border: none; color: #0a0a0f; font-weight: 700; }
+  .nav-btn.primary:hover:not(:disabled) { background: #f0d485; }
+  .nav-btn.secondary { background: transparent; border: 1px solid #2a2a38; color: #a09990; }
+  .nav-btn.secondary:hover:not(:disabled) { border-color: #e8c87a55; color: #e8c87a; }
+  .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  /* Voice panel */
+  .voice-panel {
+    background: #0f0f18; border: 1px solid #1e1e2a; border-radius: 8px;
+    padding: 24px 28px; display: flex; flex-direction: column; gap: 20px;
+  }
+  .mic-row { display: flex; align-items: center; gap: 20px; }
+  .mic-btn {
+    position: relative; width: 72px; height: 72px; border-radius: 50%;
+    border: none; font-size: 28px; cursor: pointer;
+    transition: background 0.2s, transform 0.15s;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .mic-btn.idle { background: #1a1a2a; }
+  .mic-btn.idle:hover { background: #2a2a3a; transform: scale(1.05); }
+  .mic-btn.listening { background: #b02020; animation: pulse 1.5s infinite; }
+  .mic-btn:disabled { cursor: not-allowed; }
+  .mic-ripple {
+    position: absolute; inset: 0; border-radius: 50%;
+    background: rgba(200,60,60,0.3); animation: ripple 1.5s infinite;
+    pointer-events: none;
+  }
+  .mic-title { margin: 0; font-size: 15px; color: #f0ede8; font-weight: 500; }
+  .mic-status { margin: 4px 0 0; font-size: 13px; color: #5a5a6a; }
+  .commands-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 16px; border-top: 1px solid #1e1e2a; }
+  .cmd-word { font-size: 13px; color: #e8c87a; font-family: monospace; }
+  .cmd-desc { font-size: 12px; color: #4a4a5a; margin-top: 2px; }
+  .timer-banner {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 20px; background: #1a1a0a; border: 1px solid #3a3a1a;
+    border-radius: 6px; color: #c8b86a; font-size: 14px;
+  }
+  .complete-banner {
+    display: flex; align-items: center; gap: 16px;
+    padding: 20px 24px; background: rgba(232,200,122,0.06);
+    border: 1px solid rgba(232,200,122,0.2); border-radius: 6px;
+  }
+  .complete-title { margin: 0; font-weight: 600; color: #f0ede8; }
+  .complete-sub { margin: 4px 0 0; font-size: 13px; color: #6a6a7a; }
+
+  /* About */
+  .about-card {
+    background: #0f0f18; border: 1px solid #1e1e2a; border-radius: 8px;
+    padding: 24px; transition: border-color 0.25s, transform 0.25s;
+  }
+  .about-card:hover { border-color: #e8c87a33; transform: translateY(-3px); }
+  .about-page { padding: 60px 32px 80px; background: #0a0a0f; }
+  .mission-card { background: #0f0f18; border: 1px solid #1e1e2a; border-radius: 8px; padding: 40px; max-width: 680px; }
+  .sdg-card { display: flex; align-items: center; gap: 20px; padding: 16px 20px; background: #0f0f18; border: 1px solid #1e1e2a; border-radius: 6px; }
+  .sdg-num { padding: 6px 12px; background: rgba(232,200,122,0.1); border: 1px solid rgba(232,200,122,0.2); border-radius: 4px; color: #e8c87a; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; white-space: nowrap; }
+  .no-results { color: #4a4a5a; text-align: center; margin-top: 60px; font-size: 16px; }
+  
+  @media (max-width: 768px) {
+    .nav-links { display: none; }
+    .detail-layout { grid-template-columns: 1fr; }
+    .sidebar { position: static; }
+    .hero-title { font-size: 36px; }
+    .commands-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div id="root"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+
+<script type="text/babel">
+const { useState, useEffect, useCallback } = React;
+
+// ──── DATA ────────────────────────────────────────────────────────────────────
+const RECIPES = [
+  { id:1, name:"Classic Pasta", emoji:"🍝", description:"A comforting Italian classic with rich tomato sauce and al dente pasta.", time:"20 min", difficulty:"Easy",
+    steps:["Boil 4 cups of salted water in a large pot over high heat.","Add 200g of pasta and cook for 8–10 minutes until al dente.","Meanwhile, heat olive oil in a pan over medium heat.","Add 2 cloves of minced garlic and sauté for 1 minute until golden.","Pour in 1 cup of tomato sauce and season with salt, pepper, and basil.","Simmer the sauce for 5 minutes, stirring occasionally.","Drain the pasta, reserving ½ cup of pasta water.","Toss the pasta into the sauce, adding pasta water to loosen if needed.","Serve hot, garnished with fresh basil and grated parmesan."]},
+  { id:2, name:"Masala Chai", emoji:"☕", description:"Fragrant Indian spiced tea with ginger, cardamom and creamy milk.", time:"10 min", difficulty:"Easy",
+    steps:["Measure 1 cup of water and 1 cup of milk into a small saucepan.","Add 2 cardamom pods (lightly crushed), 1 cinnamon stick, and 2 cloves.","Add a small piece of fresh ginger, peeled and grated.","Bring the mixture to a boil over medium-high heat.","Add 2 teaspoons of loose-leaf black tea or 2 tea bags.","Reduce heat and simmer for 3 minutes to let flavors infuse.","Add sugar to taste (about 1–2 teaspoons).","Strain the tea through a fine mesh sieve into cups.","Serve hot and enjoy immediately."]},
+  { id:3, name:"Fluffy Omelette", emoji:"🍳", description:"Light and airy omelette with herbs — perfect for any meal.", time:"8 min", difficulty:"Easy",
+    steps:["Crack 2 large eggs into a bowl.","Add a pinch of salt, pepper, and a splash of milk.","Whisk vigorously for 30 seconds until frothy.","Heat a non-stick pan over medium heat and add 1 tsp butter.","When butter foams, pour in the egg mixture.","Use a spatula to gently move the edges toward the center.","Add your fillings (cheese, herbs, veggies) to one half.","Fold the omelette in half and cook for 30 more seconds.","Slide onto a plate and serve immediately."]},
+  { id:4, name:"Instant Maggi", emoji:"🍜", description:"The beloved dorm-room staple — quick, satisfying noodles in minutes.", time:"5 min", difficulty:"Easy",
+    steps:["Bring 1.5 cups of water to a boil in a small pot.","Add the Maggi noodle cake to the boiling water.","Cook for 2 minutes, stirring to separate the noodles.","Open the tastemaker sachet and sprinkle evenly over the noodles.","Stir everything together until the masala is fully mixed in.","Optionally add chopped vegetables or an egg for extra flavor.","Cook for one more minute until the water is mostly absorbed.","Serve hot directly from the pot."]},
+  { id:5, name:"Avocado Toast", emoji:"🥑", description:"Creamy avocado on crispy toast — the modern classic brunch staple.", time:"7 min", difficulty:"Easy",
+    steps:["Toast 2 slices of sourdough until golden and crisp.","Halve a ripe avocado and remove the pit.","Scoop the avocado flesh into a bowl.","Add lemon juice, salt, and red chili flakes.","Mash with a fork to your preferred texture.","Spread the avocado generously over each toast slice.","Top with cherry tomatoes, bagel spice, or a poached egg.","Drizzle with olive oil and serve immediately."]},
+  { id:6, name:"Banana Smoothie", emoji:"🍌", description:"Thick, creamy banana smoothie — energizing and naturally sweet.", time:"5 min", difficulty:"Easy",
+    steps:["Peel 2 ripe bananas and break them into chunks.","Add the banana chunks to a blender.","Pour in 1 cup of cold milk.","Add 2 tablespoons of yogurt for creaminess.","Optionally add 1 tablespoon of honey or peanut butter.","Add 4–5 ice cubes for a chilled smoothie.","Blend on high speed for 30–45 seconds until smooth.","Pour into a glass and serve immediately."]},
+];
+
+// ──── NAVBAR ──────────────────────────────────────────────────────────────────
+function Navbar({ page, navigate, isLoggedIn, onLoginClick, onLogout }) {
+  const links = [{ key:"home", label:"Home" }, { key:"recipes", label:"Recipes" }, { key:"about", label:"About" }];
+  return (
+    <nav>
+      <div className="nav-inner">
+        <button className="logo-btn" onClick={() => navigate("home")}>
+          <span style={{fontSize:"22px"}}>🍳</span>
+          <span className="logo-text">Voice Recipe</span>
+          <span className="logo-badge">Assistant</span>
+        </button>
+        <div className="nav-links">
+          {links.map(l => (
+            <button key={l.key} className={`nav-link ${page===l.key?"active":""}`} onClick={() => navigate(l.key)}>{l.label}</button>
+          ))}
+        </div>
+        <div>
+          {isLoggedIn ? (
+            <div className="auth-row">
+              <span className="signed-label">👤 Signed in</span>
+              <button className="logout-btn" onClick={onLogout}>Logout</button>
+            </div>
+          ) : (
+            <button className="sign-in-btn" onClick={onLoginClick}>Sign In</button>
+          )}
+        </div>
+      </div>
+    </nav>
+  );
+}
+
+// ──── LOGIN ───────────────────────────────────────────────────────────────────
+function Login({ onLogin, onClose }) {
+  const [mode, setMode] = useState("login");
+  const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [name, setName] = useState("");
+  const [errors, setErrors] = useState({}); const [loading, setLoading] = useState(false);
+  const validate = () => {
+    const e = {};
+    if (mode==="signup" && !name.trim()) e.name="Name is required";
+    if (!email.trim()) e.email="Email is required"; else if (!/\S+@\S+\.\S+/.test(email)) e.email="Enter a valid email";
+    if (!password) e.password="Password is required"; else if (password.length<6) e.password="Minimum 6 characters";
+    return e;
+  };
+  const handleSubmit = () => {
+    const e = validate(); if (Object.keys(e).length>0) { setErrors(e); return; }
+    setLoading(true); setTimeout(() => { setLoading(false); onLogin(); }, 1200);
+  };
+  return (
+    <div className="overlay" onClick={onClose}>
+      <div className="modal" onClick={e=>e.stopPropagation()}>
+        <button className="modal-close" onClick={onClose}>✕</button>
+        <div style={{textAlign:"center",marginBottom:"32px"}}>
+          <div style={{fontSize:"36px",marginBottom:"8px"}}>🍳</div>
+          <h1 style={{fontSize:"22px",fontWeight:600,color:"#f0ede8",margin:0}}>Voice Recipe Assistant</h1>
+          <p style={{fontSize:"13px",color:"#5a5a6a",margin:"6px 0 0"}}>Your hands-free kitchen companion</p>
+        </div>
+        <div className="tabs">
+          <button className={`tab-btn ${mode==="login"?"active":""}`} onClick={() => {setMode("login");setErrors({});}}>Sign In</button>
+          <button className={`tab-btn ${mode==="signup"?"active":""}`} onClick={() => {setMode("signup");setErrors({});}}>Create Account</button>
+        </div>
+        <div className="form-group">
+          {mode==="signup" && (
+            <div>
+              <input className="form-input" placeholder="Full Name" value={name} onChange={e=>setName(e.target.value)} />
+              {errors.name && <p className="field-error">{errors.name}</p>}
+            </div>
+          )}
+          <div>
+            <input className="form-input" type="email" placeholder="Email address" value={email} onChange={e=>setEmail(e.target.value)} />
+            {errors.email && <p className="field-error">{errors.email}</p>}
+          </div>
+          <div>
+            <input className="form-input" type="password" placeholder="Password" value={password} onChange={e=>setPassword(e.target.value)} />
+            {errors.password && <p className="field-error">{errors.password}</p>}
+          </div>
+          <button className="submit-btn" onClick={handleSubmit} disabled={loading} style={{marginTop:"8px"}}>
+            {loading ? "Please wait..." : mode==="login" ? "Sign In" : "Create Account"}
+          </button>
+        </div>
+        <p className="modal-footer">By continuing, you agree to our Terms of Service</p>
+      </div>
+    </div>
+  );
+}
+
+// ──── HOME ────────────────────────────────────────────────────────────────────
+function Home({ navigate, isLoggedIn, onLoginClick }) {
+  const features = [
+    {icon:"🎙️",title:"Voice Control",desc:"Navigate recipes hands-free with natural commands like 'next step' or 'repeat'."},
+    {icon:"🤲",title:"Hands-Free",desc:"No touching required. Keep your phone clean while your hands stay busy."},
+    {icon:"📋",title:"Step-by-Step",desc:"Every recipe broken into clear, manageable steps with full audio readout."},
+    {icon:"⏱️",title:"Smart Timer",desc:"Say 'set timer 5 minutes' and get an audio alert when it's done."},
+  ];
+  return (
+    <div>
+      {/* Hero */}
+      <section className="hero">
+        <div className="orb" style={{width:"500px",height:"500px",background:"radial-gradient(circle, rgba(232,200,122,0.06) 0%, transparent 70%)",top:"-100px",left:"-100px"}} />
+        <div className="orb" style={{width:"400px",height:"400px",background:"radial-gradient(circle, rgba(122,162,232,0.04) 0%, transparent 70%)",bottom:"-50px",right:"-50px"}} />
+        <div className="hero-content">
+          <div className="hero-float">🍳</div>
+          <p className="eyebrow">Voice-Controlled Cooking</p>
+          <h1 className="hero-title">Cook smarter.<br /><span style={{color:"#e8c87a"}}>Hands completely free.</span></h1>
+          <p className="hero-sub">Navigate recipes, hear step-by-step instructions, and set timers — all without touching your screen.</p>
+          <div className="hero-btns">
+            <button className="btn-primary" onClick={() => navigate("recipes")}>Browse Recipes</button>
+            {!isLoggedIn && <button className="btn-secondary" onClick={onLoginClick}>Sign In</button>}
+          </div>
+          <div className="voice-hint">
+            <span style={{fontSize:"18px"}}>🎙️</span>
+            <span>Try: <span className="cmd-highlight">"next step"</span> · <span className="cmd-highlight">"repeat"</span> · <span className="cmd-highlight">"set timer 5 minutes"</span></span>
+          </div>
+        </div>
+      </section>
+      {/* Features */}
+      <section className="section section-dark">
+        <div className="section-inner">
+          <p className="eyebrow">Why use it</p>
+          <h2 className="section-title" style={{marginBottom:"40px"}}>Built for the kitchen</h2>
+          <div className="grid-4">
+            {features.map(f => (
+              <div key={f.title} className="feature-card">
+                <div style={{fontSize:"32px",marginBottom:"16px"}}>{f.icon}</div>
+                <h3 className="feature-title">{f.title}</h3>
+                <p className="feature-desc">{f.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+      {/* Quick recipes */}
+      <section className="section" style={{background:"#0a0a0f"}}>
+        <div className="section-inner">
+          <p className="eyebrow">Quick access</p>
+          <h2 className="section-title" style={{marginBottom:"32px"}}>Popular recipes</h2>
+          <div className="grid-3">
+            {RECIPES.slice(0,3).map(r => (
+              <div key={r.id} className="recipe-thumb" onClick={() => navigate("detail", r)}>
+                <span style={{fontSize:"28px"}}>{r.emoji}</span>
+                <div>
+                  <p className="thumb-name">{r.name}</p>
+                  <p className="thumb-meta">{r.time} · {r.difficulty}</p>
+                </div>
+                <span className="thumb-arrow">→</span>
+              </div>
+            ))}
+          </div>
+          <div style={{textAlign:"center",marginTop:"32px"}}>
+            <button className="btn-secondary" onClick={() => navigate("recipes")}>View all recipes</button>
+          </div>
+        </div>
+      </section>
+      {/* CTA */}
+      <section className="cta-section">
+        <div style={{maxWidth:"600px",margin:"0 auto"}}>
+          <h2 className="section-title" style={{marginBottom:"16px"}}>Ready to cook hands-free?</h2>
+          <p style={{color:"#5a5a6a",fontSize:"15px",marginBottom:"32px",lineHeight:1.7}}>Pick a recipe, press the mic, and let your voice do the rest.</p>
+          <button className="btn-primary" onClick={() => navigate("recipes")}>Start Cooking</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+// ──── RECIPE LIST ─────────────────────────────────────────────────────────────
+function RecipeList({ navigate }) {
+  const [search, setSearch] = useState("");
+  const filtered = RECIPES.filter(r =>
+    r.name.toLowerCase().includes(search.toLowerCase()) ||
+    r.description.toLowerCase().includes(search.toLowerCase())
+  );
+  return (
+    <div className="recipes-page">
+      <div className="section-inner">
+        <div className="page-header">
+          <p className="eyebrow">Browse all</p>
+          <h1 className="page-title">Recipes</h1>
+          <p className="page-subtitle">Click any recipe to open hands-free cooking mode with full voice guidance.</p>
+        </div>
+        <div style={{marginBottom:"32px"}}>
+          <input className="search-input" placeholder="🔍  Search recipes..." value={search} onChange={e=>setSearch(e.target.value)} />
+        </div>
+        <div className="voice-banner">
+          <span style={{fontSize:"20px"}}>🎙️</span>
+          <span>Once inside a recipe, say <span className="cmd-highlight">"next"</span>, <span className="cmd-highlight">"previous"</span>, <span className="cmd-highlight">"repeat"</span>, or <span className="cmd-highlight">"set timer 3 minutes"</span></span>
+        </div>
+        {filtered.length===0 ? (
+          <p className="no-results">No recipes found for "{search}"</p>
+        ) : (
+          <div className="recipes-grid">
+            {filtered.map((r, i) => (
+              <div key={r.id} className="recipe-card" style={{animationDelay:`${i*0.07}s`}} onClick={() => navigate("detail", r)}>
+                <div className="card-emoji">{r.emoji}</div>
+                <div className="card-meta">
+                  <span className="meta-badge">{r.time}</span>
+                  <span className="meta-badge">{r.difficulty}</span>
+                  <span className="meta-badge">{r.steps.length} steps</span>
+                </div>
+                <h3 className="card-name">{r.name}</h3>
+                <p className="card-desc">{r.description}</p>
+                <div className="step-preview">
+                  <span className="preview-label">Step 1</span>
+                  <span className="preview-text">{r.steps[0]}</span>
+                </div>
+                <button className="cook-btn" onClick={e=>{e.stopPropagation();navigate("detail",r);}}>Start Cooking →</button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ──── RECIPE DETAIL ───────────────────────────────────────────────────────────
+function RecipeDetail({ recipe, navigate }) {
+  const [stepIndex, setStepIndex] = useState(0);
+  const [isListening, setIsListening] = useState(false);
+  const [status, setStatus] = useState("Press the mic to use voice commands");
+  const [timerActive, setTimerActive] = useState(null);
+  const steps = recipe.steps;
+  const progress = ((stepIndex+1)/steps.length)*100;
+
+  const speak = useCallback((text) => {
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "en-US"; u.rate = 0.9;
+      window.speechSynthesis.speak(u);
+    }
+  }, []);
+
+  useEffect(() => { speak(`Step ${stepIndex+1}. ${steps[stepIndex]}`); }, [stepIndex]);
+  useEffect(() => { setTimeout(() => speak(`Starting ${recipe.name}. Step 1. ${steps[0]}`), 600); }, []);
+
+  const goNext = () => {
+    if (stepIndex < steps.length-1) setStepIndex(p => p+1);
+    else { speak("You have completed all steps. Enjoy your meal!"); setStatus("🎉 Recipe complete!"); }
+  };
+  const goPrev = () => { if (stepIndex>0) setStepIndex(p => p-1); };
+
+  const startListening = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { setStatus("❌ Voice recognition not supported. Use Chrome."); return; }
+    const rec = new SR(); rec.lang="en-US"; rec.interimResults=false;
+    setIsListening(true); setStatus("🎤 Listening...");
+    rec.start();
+    rec.onresult = (e) => {
+      const cmd = e.results[0][0].transcript.toLowerCase().trim();
+      setStatus(`✅ Heard: "${cmd}"`);
+      if (cmd.includes("next")) goNext();
+      else if (cmd.includes("previous")||cmd.includes("back")) goPrev();
+      else if (cmd.includes("repeat")||cmd.includes("again")) speak(`Step ${stepIndex+1}. ${steps[stepIndex]}`);
+      else if (cmd.includes("timer")) {
+        const m = cmd.match(/(\d+)/);
+        if (m) {
+          const mins = parseInt(m[1]);
+          speak(`Timer set for ${mins} minute${mins>1?"s":""}`);
+          setTimerActive(mins);
+          setStatus(`⏱️ Timer: ${mins} minute${mins>1?"s":""}`);
+          setTimeout(() => { speak("Time is up!"); setTimerActive(null); setStatus("⏰ Timer finished!"); }, mins*60000);
+        }
+      } else { speak("Command not recognized. Try next, previous, repeat, or set a timer."); }
+      setIsListening(false);
+    };
+    rec.onerror = () => { setStatus("❌ Could not hear — try again"); setIsListening(false); };
+    rec.onend = () => setIsListening(false);
+  };
+
+  return (
+    <div className="detail-page">
+      <div className="section-inner">
+        <button className="back-btn" onClick={() => navigate("recipes")}>← Back to Recipes</button>
+        <div className="detail-layout">
+          {/* Sidebar */}
+          <div className="sidebar">
+            <div className="sidebar-header">
+              <span style={{fontSize:"32px"}}>{recipe.emoji}</span>
+              <div>
+                <h2 className="recipe-title-big">{recipe.name}</h2>
+                <p className="recipe-meta-small">{steps.length} steps · {recipe.time}</p>
+              </div>
+            </div>
+            <div className="progress-bar"><div className="progress-fill" style={{width:`${progress}%`}} /></div>
+            <p className="progress-label">Step {stepIndex+1} of {steps.length} — {Math.round(progress)}% complete</p>
+            <div className="steps-list">
+              {steps.map((s, i) => (
+                <div key={i} className={`step-item ${i===stepIndex?"active":i<stepIndex?"done":"upcoming"}`} onClick={() => setStepIndex(i)}>
+                  <div className="step-num" style={{
+                    background: i===stepIndex?"#e8c87a":i<stepIndex?"#2a2a38":"#1a1a22",
+                    color: i===stepIndex?"#0a0a0f":i<stepIndex?"#5a5a6a":"#4a4a5a"
+                  }}>{i<stepIndex?"✓":i+1}</div>
+                  <p className="step-text-small" style={{color:i===stepIndex?"#f0ede8":"#6a6a7a"}}>{s}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+          {/* Main */}
+          <div className="main-panel">
+            <div className="step-card">
+              <p className="step-label-tag">Current Step</p>
+              <div className="step-number-big">{stepIndex+1} <span className="step-num-total">/ {steps.length}</span></div>
+              <p className="step-text-big">{steps[stepIndex]}</p>
+            </div>
+            <div className="nav-row">
+              <button className="nav-btn secondary" disabled={stepIndex===0} onClick={goPrev}>← Previous</button>
+              <button className="nav-btn primary" disabled={stepIndex===steps.length-1} onClick={goNext}>Next Step →</button>
+            </div>
+            <div className="voice-panel">
+              <div className="mic-row">
+                <button className={`mic-btn ${isListening?"listening":"idle"}`} onClick={startListening} disabled={isListening}>
+                  {isListening && <div className="mic-ripple" />}
+                  {isListening ? "🎤" : "🎙️"}
+                </button>
+                <div>
+                  <p className="mic-title">{isListening ? "Listening..." : "Voice Commands"}</p>
+                  <p className="mic-status">{status}</p>
+                </div>
+              </div>
+              <div className="commands-grid">
+                {[["next","Go to next step"],["previous","Go back one step"],["repeat","Hear step again"],["set timer 3 minutes","Start countdown"]].map(([c,d]) => (
+                  <div key={c}><p className="cmd-word">"{c}"</p><p className="cmd-desc">{d}</p></div>
+                ))}
+              </div>
+            </div>
+            {timerActive && (
+              <div className="timer-banner"><span>⏱️</span><span>Timer running: {timerActive} minute{timerActive>1?"s":""}</span></div>
+            )}
+            {stepIndex===steps.length-1 && (
+              <div className="complete-banner">
+                <span style={{fontSize:"24px"}}>🎉</span>
+                <div>
+                  <p className="complete-title">Last step!</p>
+                  <p className="complete-sub">You've reached the end of {recipe.name}. Enjoy your meal!</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ──── ABOUT ───────────────────────────────────────────────────────────────────
+function About() {
+  const tech = [
+    {icon:"⚛️",name:"React + Vite",desc:"Frontend framework for fast, modern UI"},
+    {icon:"🐍",name:"Python Flask",desc:"Backend API server for recipe data"},
+    {icon:"🎙️",name:"Web Speech API",desc:"Voice recognition and text-to-speech"},
+    {icon:"☁️",name:"Google Cloud STT",desc:"Accurate cloud-based speech recognition"},
+  ];
+  const principles = [
+    {icon:"♿",title:"Accessibility",text:"Hands-free design ensures anyone with limited mobility can cook confidently."},
+    {icon:"⚡",title:"Efficiency",text:"One voice command replaces multiple touch interactions, reducing cognitive load."},
+    {icon:"👥",title:"User-Centered",text:"Designed from real user research — 80% of cooks struggle with device interaction."},
+    {icon:"🔊",title:"Feedback",text:"Audio + visual confirmation of every action ensures the user stays in control."},
+    {icon:"🔁",title:"Error Recovery",text:"Simple 'repeat' command lets users recover immediately from missed instructions."},
+    {icon:"📖",title:"Learnability",text:"Natural language commands — no complex syntax, no learning curve required."},
+  ];
+  return (
+    <div className="about-page">
+      <div className="section-inner">
+        <div style={{maxWidth:"640px",marginBottom:"72px"}}>
+          <p className="eyebrow">About the project</p>
+          <h1 className="page-title">Voice Recipe Assistant</h1>
+          <p style={{fontSize:"16px",color:"#5a5a6a",lineHeight:1.75}}>An HCI project built at VIT, designed to solve the real problem of hands-free recipe navigation in the kitchen.</p>
+        </div>
+        <div style={{marginBottom:"72px"}}>
+          <div className="mission-card">
+            <div style={{fontSize:"40px",marginBottom:"20px"}}>🎯</div>
+            <h2 style={{fontSize:"24px",fontWeight:600,color:"#f0ede8",margin:"0 0 16px",fontFamily:"'Georgia', serif"}}>Our Mission</h2>
+            <p style={{fontSize:"16px",color:"#6a6a7a",lineHeight:1.8,margin:0}}>Cooking should be a joy, not a juggling act. We built this app because we saw a real problem: people constantly washing their hands to tap their phones mid-recipe. Voice Recipe Assistant removes that friction entirely — you speak, it listens, you cook.</p>
+          </div>
+        </div>
+        <div style={{marginBottom:"72px"}}>
+          <p className="eyebrow">How it's built</p>
+          <h2 className="section-title" style={{marginBottom:"32px"}}>Technology Stack</h2>
+          <div className="grid-4">
+            {tech.map(t => (
+              <div key={t.name} className="about-card">
+                <div style={{fontSize:"32px",marginBottom:"14px"}}>{t.icon}</div>
+                <h3 style={{margin:"0 0 8px",color:"#f0ede8",fontSize:"16px",fontFamily:"'Georgia',serif"}}>{t.name}</h3>
+                <p style={{margin:0,fontSize:"13px",color:"#5a5a6a",lineHeight:1.6}}>{t.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div style={{marginBottom:"72px"}}>
+          <p className="eyebrow">Design philosophy</p>
+          <h2 className="section-title" style={{marginBottom:"32px"}}>HCI Principles Applied</h2>
+          <div className="grid-3" style={{gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))"}}>
+            {principles.map(p => (
+              <div key={p.title} className="about-card">
+                <div style={{fontSize:"28px",marginBottom:"12px"}}>{p.icon}</div>
+                <h3 style={{margin:"0 0 8px",color:"#f0ede8",fontSize:"15px"}}>{p.title}</h3>
+                <p style={{margin:0,fontSize:"13px",color:"#5a5a6a",lineHeight:1.6}}>{p.text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div>
+          <p className="eyebrow">Built by</p>
+          <h2 className="section-title" style={{marginBottom:"24px"}}>The Team</h2>
+          <div className="about-card" style={{display:"flex",alignItems:"center",gap:"16px",padding:"20px 28px",maxWidth:"400px"}}>
+            <div style={{fontSize:"40px"}}>👩‍💻</div>
+            <div>
+              <p style={{margin:0,fontSize:"17px",fontWeight:600,color:"#f0ede8",fontFamily:"'Georgia',serif"}}>Hiya Tiwari</p>
+              <p style={{margin:"4px 0 0",fontSize:"13px",color:"#5a5a6a"}}>Developer & Designer</p>
+              <p style={{margin:"4px 0 0",fontSize:"12px",color:"#e8c87a",letterSpacing:"0.05em"}}>VIT · HCI Project 2026</p>
+            </div>
+          </div>
+          <div style={{marginTop:"40px",display:"flex",flexDirection:"column",gap:"12px",maxWidth:"600px"}}>
+            {[["SDG 3","Good Health","Encourages home cooking for healthier lifestyles"],["SDG 9","Innovation","Demonstrates practical AI + voice tech integration"],["SDG 12","Responsible Consumption","Reduces food waste through guided cooking"]].map(([num,title,desc]) => (
+              <div key={num} className="sdg-card">
+                <span className="sdg-num">{num}</span>
+                <div>
+                  <p style={{margin:0,fontWeight:600,color:"#f0ede8",fontSize:"14px"}}>{title}</p>
+                  <p style={{margin:"4px 0 0",fontSize:"13px",color:"#5a5a6a"}}>{desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ──── APP ─────────────────────────────────────────────────────────────────────
+function App() {
+  const [page, setPage] = useState("home");
+  const [selectedRecipe, setSelectedRecipe] = useState(null);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
+
+  const navigate = (target, recipe=null) => {
+    setSelectedRecipe(recipe); setPage(target); setShowLogin(false);
+    window.scrollTo(0,0);
+  };
+
+  return (
+    <div>
+      {showLogin && (
+        <Login onLogin={() => { setIsLoggedIn(true); setShowLogin(false); }} onClose={() => setShowLogin(false)} />
+      )}
+      <Navbar page={page} navigate={navigate} isLoggedIn={isLoggedIn}
+        onLoginClick={() => setShowLogin(true)} onLogout={() => setIsLoggedIn(false)} />
+      <div className="page-wrap">
+        {page==="home" && <Home navigate={navigate} isLoggedIn={isLoggedIn} onLoginClick={() => setShowLogin(true)} />}
+        {page==="recipes" && <RecipeList navigate={navigate} />}
+        {page==="detail" && selectedRecipe && <RecipeDetail recipe={selectedRecipe} navigate={navigate} />}
+        {page==="about" && <About />}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
